@@ -17,6 +17,10 @@
  * PC matrix in the grader: evidence viewer in the left-hand review panel, and criteria
  * claimed for the selected file shown at the top of the matrix.
  *
+ * Recordings (audio and video) play in the viewer. A time such as 12:30 or 1:02:45 in a learner's note, or in an
+ * assessor's comment, becomes a button that plays the recording from that point; [interview.mp3 12:30] names the
+ * recording when there's more than one. "Insert time" adds the recording's current time to a comment.
+ *
  * Accessibility:
  * - Tiles only move when the assessor picks a file; the change is announced in a live region.
  * - Other criteria sit in a native <details> element (keyboard and screen reader friendly).
@@ -81,6 +85,13 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
 
         var current = '';
         var viewer = null;
+        var viewerKey = '';
+        var media = null;
+        var pendingSeek = null;
+        var playbackRate = 1;
+        var mediaFiles = files.filter(function(f) {
+            return f.type === 'audio' || f.type === 'video';
+        });
 
         var announce = function(text) {
             if (!live) {
@@ -193,10 +204,18 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
             var body = viewer.querySelector('[data-region="pcm-viewer-body"]');
             var download = viewer.querySelector('[data-region="pcm-viewer-download"]');
             var tools = viewer.querySelector('[data-region="pcm-viewer-tools"]');
+            if (media) {
+                var old = media;
+                media = null;
+                old.pause();
+                old.removeAttribute('src');
+                old.load();
+            }
             body.innerHTML = '';
             tools.innerHTML = '';
             tools.hidden = true;
             body.classList.remove('pcm-viewer-body-image');
+            body.classList.remove('pcm-viewer-body-media');
             if (imageResizeObserver) {
                 imageResizeObserver.disconnect();
                 imageResizeObserver = null;
@@ -220,6 +239,8 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
                 body.appendChild(frame);
             } else if (file.type === 'image') {
                 buildImageViewer(body, tools, file);
+            } else if (file.type === 'audio' || file.type === 'video') {
+                buildMediaViewer(body, tools, file);
             } else {
                 var message = document.createElement('p');
                 message.className = 'pcm-viewer-message';
@@ -425,6 +446,360 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
             img.src = file.preview;
         };
 
+
+        // ---- Recordings: player, skip, speed; times jump to a point. ----
+
+        /**
+         * Seconds as m:ss or h:mm:ss.
+         *
+         * @param {Number} seconds
+         * @return {String}
+         */
+        var formatTime = function(seconds) {
+            seconds = Math.max(0, Math.floor(seconds));
+            var h = Math.floor(seconds / 3600);
+            var m = Math.floor((seconds % 3600) / 60);
+            var sec = seconds % 60;
+            var pad = function(n) {
+                return (n < 10 ? '0' : '') + n;
+            };
+            return h ? h + ':' + pad(m) + ':' + pad(sec) : m + ':' + pad(sec);
+        };
+
+        /**
+         * Show a recording with the browser's player, plus skip and speed controls.
+         *
+         * @param {HTMLElement} body
+         * @param {HTMLElement} tools
+         * @param {Object} file
+         */
+        var buildMediaViewer = function(body, tools, file) {
+            body.classList.add('pcm-viewer-body-media');
+            var el = document.createElement(file.type === 'video' ? 'video' : 'audio');
+            el.controls = true;
+            el.preload = 'metadata';
+            el.className = 'pcm-viewer-media pcm-viewer-' + file.type;
+            el.setAttribute('aria-label', file.name);
+            el.playbackRate = playbackRate;
+            body.appendChild(el);
+            media = el;
+
+            tools.hidden = false;
+            tools.setAttribute('role', 'toolbar');
+            tools.setAttribute('aria-label', str.mediatools || 'Playback controls');
+            var button = function(label, text, handler) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-secondary btn-sm pcm-viewer-tool';
+                b.setAttribute('aria-label', label);
+                b.title = label;
+                b.textContent = text;
+                b.addEventListener('click', handler);
+                tools.appendChild(b);
+                return b;
+            };
+            button(str.back || 'Back 10 seconds', '« 10s', function() {
+                el.currentTime = Math.max(0, el.currentTime - 10);
+            });
+            button(str.forward || 'Forward 10 seconds', '10s »', function() {
+                el.currentTime = Math.min(el.duration || el.currentTime + 10, el.currentTime + 10);
+            });
+            var speed = document.createElement('select');
+            speed.className = 'custom-select form-select form-select-sm pcm-viewer-speed';
+            speed.setAttribute('aria-label', str.speed || 'Playback speed');
+            speed.title = str.speed || 'Playback speed';
+            [0.75, 1, 1.25, 1.5, 1.75, 2].forEach(function(rate) {
+                var option = document.createElement('option');
+                option.value = String(rate);
+                option.textContent = rate + '×';
+                option.selected = rate === playbackRate;
+                speed.appendChild(option);
+            });
+            speed.addEventListener('change', function() {
+                playbackRate = parseFloat(speed.value) || 1;
+                el.playbackRate = playbackRate;
+            });
+            tools.appendChild(speed);
+
+            el.addEventListener('loadedmetadata', function() {
+                if (el !== media) {
+                    return;
+                }
+                el.playbackRate = playbackRate;
+                if (pendingSeek && pendingSeek.key === file.key) {
+                    var seek = pendingSeek;
+                    pendingSeek = null;
+                    el.currentTime = seek.time;
+                    if (seek.play) {
+                        el.play().catch(function() {
+                            // Autoplay blocked: the player is at the right point, ready to play.
+                        });
+                    }
+                }
+                updateInsertButtons();
+            });
+            el.addEventListener('timeupdate', updateInsertButtons);
+            el.addEventListener('error', function() {
+                // A player that's been replaced (another file chosen) may still report its own failure: ignore it.
+                if (el !== media) {
+                    return;
+                }
+                var message = document.createElement('p');
+                message.className = 'pcm-viewer-message';
+                message.textContent = str.mediaerror || '';
+                body.innerHTML = '';
+                body.appendChild(message);
+                tools.hidden = true;
+                media = null;
+                updateInsertButtons();
+            });
+            el.src = file.preview;
+        };
+
+        /**
+         * Play a recording from a point, opening it in the viewer first if needed.
+         *
+         * @param {String} key File, or '' for the recording that's open.
+         * @param {Number} seconds
+         */
+        var playFrom = function(key, seconds) {
+            if (!viewer) {
+                return;
+            }
+            if (!key) {
+                if (!media) {
+                    announce(fill(str.jumpnomedia || '', {time: formatTime(seconds)}));
+                    return;
+                }
+                key = viewerKey;
+            }
+            var file = fileByKey(key);
+            if (!file) {
+                announce(fill(str.jumpmissing || '', {name: key}));
+                return;
+            }
+            if (key === viewerKey && media) {
+                media.currentTime = seconds;
+                media.play().catch(function() {
+                    // Leave it paused at that point.
+                });
+            } else {
+                pendingSeek = {key: key, time: seconds, play: true};
+                selectTab(key, false);
+            }
+            announce(fill(str.jumptofile || '', {name: file.name, time: formatTime(seconds)}));
+        };
+
+        // A time: 12:30 or 1:02:45, optionally named: [interview.mp3 12:30] or interview.mp3 12:30.
+        // Groups: 1 opening bracket, 2 name in brackets, 3 bare name, 4 time, 5 closing bracket.
+        var TIME_PATTERN = /(?:(\[(?:([^\[\]\n]+?)\s+)?)|(?:\b([\w\-]+\.[A-Za-z0-9]{2,5})\s+))?(\b(?:\d{1,2}:)?[0-5]?\d:[0-5]\d\b)(\])?/g;
+
+        /**
+         * Read one match: which recording, the text the button shows, and any text to leave before it.
+         *
+         * @param {Array} m Match from TIME_PATTERN.
+         * @param {String} fallback File the text is about, if any.
+         * @return {Object|null} {key, label, lead, seconds}, or null when the time isn't about a recording.
+         */
+        var readMatch = function(m, fallback) {
+            var bare = m[3] || '';
+            var bareIsMedia = bare && isMedia(fileByKey(bare));
+            var key = timeTarget(m[2] || (bareIsMedia ? bare : ''), fallback);
+            if (key === null) {
+                return null;
+            }
+            // A bare word that isn't a recording stays as text; only the time becomes the button.
+            var lead = bare && !bareIsMedia ? m[0].slice(0, m[0].indexOf(m[4])) : '';
+            return {key: key, label: m[0].slice(lead.length), lead: lead, seconds: toSeconds(m[4])};
+        };
+
+        var toSeconds = function(text) {
+            return text.split(':').reduce(function(total, part) {
+                return total * 60 + parseInt(part, 10);
+            }, 0);
+        };
+
+        var isMedia = function(file) {
+            return !!file && (file.type === 'audio' || file.type === 'video');
+        };
+
+        /**
+         * Which recording a time refers to: a named file, the note's own file, the only recording, or '' (whatever's open).
+         *
+         * @param {String} named File named in [brackets], if any.
+         * @param {String} fallback File the text is about, if any.
+         * @return {String|null} null when the time isn't about a recording.
+         */
+        var timeTarget = function(named, fallback) {
+            if (named && isMedia(fileByKey(named))) {
+                return named;
+            }
+            if (fallback) {
+                return isMedia(fileByKey(fallback)) ? fallback : null;
+            }
+            return mediaFiles.length === 1 ? mediaFiles[0].key : '';
+        };
+
+        var timeButton = function(label, key, seconds) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pcm-ts';
+            b.dataset.pcmTime = String(seconds);
+            b.dataset.pcmFile = key;
+            b.textContent = label;
+            var file = key ? fileByKey(key) : null;
+            b.setAttribute('aria-label', file
+                ? fill(str.jumptofile || '', {name: file.name, time: formatTime(seconds)})
+                : fill(str.jumpto || '', {time: formatTime(seconds)}));
+            return b;
+        };
+
+        /**
+         * Turn times in a learner's note into buttons.
+         *
+         * @param {HTMLElement} note
+         */
+        var linkTimes = function(note) {
+            var fallback = note.dataset.pcmNotefile || '';
+            var walker = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+            var nodes = [];
+            while (walker.nextNode()) {
+                nodes.push(walker.currentNode);
+            }
+            nodes.forEach(function(node) {
+                var text = node.nodeValue;
+                TIME_PATTERN.lastIndex = 0;
+                if (!TIME_PATTERN.test(text)) {
+                    return;
+                }
+                TIME_PATTERN.lastIndex = 0;
+                var fragment = document.createDocumentFragment();
+                var last = 0;
+                var m;
+                var changed = false;
+                while ((m = TIME_PATTERN.exec(text)) !== null) {
+                    var hit = readMatch(m, fallback);
+                    if (hit === null) {
+                        continue;
+                    }
+                    fragment.appendChild(document.createTextNode(text.slice(last, m.index) + hit.lead));
+                    fragment.appendChild(timeButton(hit.label, hit.key, hit.seconds));
+                    last = m.index + m[0].length;
+                    changed = true;
+                }
+                if (changed) {
+                    fragment.appendChild(document.createTextNode(text.slice(last)));
+                    node.parentNode.replaceChild(fragment, node);
+                }
+            });
+        };
+
+        var insertButtons = [];
+
+        /**
+         * Enable "Insert time" only while a recording is open, and show its current time.
+         */
+        function updateInsertButtons() {
+            var ready = !!media && media.readyState > 0;
+            var time = ready ? formatTime(media.currentTime) : '';
+            insertButtons.forEach(function(b) {
+                b.disabled = !ready;
+                b.setAttribute('aria-label', ready ? fill(str.inserttimelabel || '', {time: time}) : (str.inserttime || ''));
+                b.title = b.getAttribute('aria-label');
+            });
+        }
+
+        /**
+         * Comment boxes: an "Insert time" button, and the times in the comment as buttons underneath.
+         *
+         * @param {HTMLTextAreaElement} textarea
+         */
+        var enhanceComment = function(textarea) {
+            var holder = document.createElement('div');
+            holder.className = 'pcm-comment-tools';
+            var insert = document.createElement('button');
+            insert.type = 'button';
+            insert.className = 'btn btn-outline-secondary btn-sm pcm-insert-time';
+            insert.textContent = str.inserttime || 'Insert time';
+            insert.disabled = true;
+            holder.appendChild(insert);
+            var jumps = document.createElement('div');
+            jumps.className = 'pcm-comment-jumps';
+            jumps.hidden = true;
+            holder.appendChild(jumps);
+            textarea.parentNode.insertBefore(holder, textarea.nextSibling);
+            insertButtons.push(insert);
+
+            var refresh = function() {
+                jumps.innerHTML = '';
+                var text = textarea.value;
+                var found = [];
+                var m;
+                TIME_PATTERN.lastIndex = 0;
+                while ((m = TIME_PATTERN.exec(text)) !== null) {
+                    var hit = readMatch(m, '');
+                    if (hit !== null) {
+                        found.push(timeButton(hit.label.replace(/^\[|\]$/g, ''), hit.key, hit.seconds));
+                    }
+                }
+                jumps.hidden = !found.length;
+                if (found.length) {
+                    var label = document.createElement('span');
+                    label.className = 'pcm-comment-jumps-label';
+                    label.textContent = str.commentjumps || '';
+                    jumps.appendChild(label);
+                    found.forEach(function(b) {
+                        jumps.appendChild(document.createTextNode(' '));
+                        jumps.appendChild(b);
+                    });
+                }
+            };
+            var timer = null;
+            textarea.addEventListener('input', function() {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(refresh, 300);
+            });
+            refresh();
+
+            insert.addEventListener('click', function() {
+                if (!media) {
+                    return;
+                }
+                var stamp = formatTime(media.currentTime);
+                var file = fileByKey(viewerKey);
+                var text = mediaFiles.length > 1 && file ? '[' + file.name + ' ' + stamp + '] ' : '[' + stamp + '] ';
+                var start = textarea.selectionStart || 0;
+                var end = textarea.selectionEnd || 0;
+                var before = textarea.value.slice(0, start);
+                if (before && !/\s$/.test(before)) {
+                    text = ' ' + text;
+                }
+                textarea.value = before + text + textarea.value.slice(end);
+                var caret = start + text.length;
+                textarea.focus();
+                textarea.setSelectionRange(caret, caret);
+                textarea.dispatchEvent(new Event('input', {bubbles: true}));
+                textarea.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+        };
+
+        var setupTimes = function() {
+            if (!viewer || !mediaFiles.length) {
+                return;
+            }
+            root.querySelectorAll('.pcm-claim-note, .pcm-claim-notes li').forEach(linkTimes);
+            root.querySelectorAll('textarea[name^="pcm_comment["]').forEach(enhanceComment);
+            root.addEventListener('click', function(e) {
+                var b = e.target.closest('.pcm-ts');
+                if (!b || !root.contains(b)) {
+                    return;
+                }
+                e.preventDefault();
+                playFrom(b.dataset.pcmFile || '', parseInt(b.dataset.pcmTime, 10) || 0);
+            });
+            updateInsertButtons();
+        };
+
         // ---- Keep the viewer the height of the panel, above the grader's bottom bar. ----
 
         var sizeViewer = function() {
@@ -453,7 +828,9 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
                     tab.focus();
                 }
             });
+            viewerKey = key;
             renderFile(fileByKey(key));
+            updateInsertButtons();
         };
 
         var buildViewer = function(region) {
@@ -556,6 +933,7 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
                 buildViewer(region);
             }
         }
+        setupTimes();
 
         // ---- Right-hand controls. ----
 
@@ -715,8 +1093,9 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
         var linkPc = params.get('pcmpc');
         var linkFile = params.get('pcmfile');
         var linkHash = params.get('pcmhash');
+        var linkTime = params.get('pcmtime');
         var linkUser = params.get('userid');
-        var linkKey = [linkUser, linkPc, linkFile, linkHash].join('|');
+        var linkKey = [linkUser, linkPc, linkFile, linkHash, linkTime].join('|');
         if ((linkPc || linkFile) && String(linkUser) === String(config.userid) && window.pcmatrixDeepLink !== linkKey) {
             // Only once per page load, so moving to the next learner does not re-apply it.
             window.pcmatrixDeepLink = linkKey;
@@ -737,6 +1116,10 @@ define(['mod_assign/grading_review_panel'], function(ReviewPanel) {
                     }
                 }
                 if (target) {
+                    if (linkTime !== null && isMedia(target)) {
+                        // Cue it up; browsers don't allow playing with sound until the assessor clicks.
+                        pendingSeek = {key: target.key, time: parseInt(linkTime, 10) || 0, play: false};
+                    }
                     selectTab(target.key, false);
                     if (config.hasclaims) {
                         showClaims(target.key, false);

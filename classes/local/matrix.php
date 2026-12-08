@@ -502,4 +502,21 @@ class matrix {
         }
         return [$met, $notyet, max(0, count($competencies) - $met - $notyet)];
     }
+
+    /**
+     * Whether a file plays in the evidence viewer's media player.
+     *
+     * @param string $mimetype
+     * @return string|null 'audio', 'video' or null
+     */
+    public static function media_type(string $mimetype): ?string {
+        $mimetype = strtolower($mimetype);
+        if (str_starts_with($mimetype, 'video/')) {
+            return 'video';
+        }
+        if (str_starts_with($mimetype, 'audio/')) {
+            return 'audio';
+        }
+        return null;
+    }
 }

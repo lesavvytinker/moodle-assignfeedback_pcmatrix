@@ -480,3 +480,75 @@
     outline-offset: 3px;
     box-shadow: 0 0 0 8px rgba(15, 108, 191, 0.2);
 }
+
+/* Recordings: the player fills the width; video keeps its shape inside the panel. */
+.assignfeedback_pcmatrix-viewer .pcm-viewer-body-media {
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-video {
+    width: 100%;
+    max-height: 100%;
+    background: #000;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-audio {
+    width: 100%;
+}
+
+/* Audio has no picture, so keep the player at the top rather than floating mid-panel. */
+.assignfeedback_pcmatrix-viewer .pcm-viewer-body-media:has(.pcm-viewer-audio) {
+    align-items: flex-start;
+    flex: 0 0 auto;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-speed {
+    width: auto;
+    margin-left: 0.4rem;
+}
+
+/* A time in a note or comment: plays the recording from that point. */
+.path-mod-assign .pcm-ts {
+    display: inline;
+    padding: 0 0.3rem;
+    border: 1px solid #0f6cbf;
+    border-radius: 0.25rem;
+    background: #e7f1fa;
+    color: #0a4f8c;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.path-mod-assign .pcm-ts::before {
+    content: "▶ ";
+    font-size: 0.75em;
+}
+
+.path-mod-assign .pcm-ts:hover {
+    background: #cfe3f5;
+}
+
+.path-mod-assign .pcm-ts:focus-visible {
+    outline: 3px solid #1d2125;
+    outline-offset: 1px;
+}
+
+.path-mod-assign .pcm-comment-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.3rem;
+}
+
+.path-mod-assign .pcm-comment-jumps {
+    font-size: 0.875rem;
+}
+
+.path-mod-assign .pcm-comment-jumps-label {
+    color: #495057;
+}

@@ -130,10 +130,11 @@ class api {
      * @param int|null $competencyid PC to highlight.
      * @param string|null $filename File to open in the evidence viewer.
      * @param string|null $hash Content hash of the version that was judged, so changes can be flagged.
+     * @param int|null $seconds For a recording: start playing from this point.
      * @return \moodle_url
      */
     public static function grader_url(int $cmid, int $userid, ?int $competencyid = null, ?string $filename = null,
-            ?string $hash = null): \moodle_url {
+            ?string $hash = null, ?int $seconds = null): \moodle_url {
         $params = ['id' => $cmid, 'action' => 'grader', 'userid' => $userid];
         if ($competencyid) {
             $params['pcmpc'] = $competencyid;
@@ -143,6 +144,9 @@ class api {
         }
         if ($hash) {
             $params['pcmhash'] = $hash;
+        }
+        if ($seconds !== null && $seconds >= 0) {
+            $params['pcmtime'] = $seconds;
         }
         return new \moodle_url('/mod/assign/view.php', $params);
     }

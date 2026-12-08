@@ -228,6 +228,8 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 $type = 'pdf';
             } else if (in_array($mimetype, ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) {
                 $type = 'image';
+            } else if ($media = matrix::media_type($mimetype)) {
+                $type = $media;
             }
             $fileconfig[] = [
                 'key' => $label,
@@ -279,6 +281,18 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 'actualsize' => get_string('viewactualsize', self::COMPONENT),
                 'rotateleft' => get_string('viewrotateleft', self::COMPONENT),
                 'rotateright' => get_string('viewrotateright', self::COMPONENT),
+                'mediatools' => get_string('viewmediatools', self::COMPONENT),
+                'back' => get_string('viewback', self::COMPONENT),
+                'forward' => get_string('viewforward', self::COMPONENT),
+                'speed' => get_string('viewspeed', self::COMPONENT),
+                'mediaerror' => get_string('viewmediaerror', self::COMPONENT),
+                'jumpto' => get_string('viewjumpto', self::COMPONENT),
+                'jumptofile' => get_string('viewjumptofile', self::COMPONENT),
+                'jumpmissing' => get_string('viewjumpmissing', self::COMPONENT),
+                'jumpnomedia' => get_string('viewjumpnomedia', self::COMPONENT),
+                'inserttime' => get_string('viewinserttime', self::COMPONENT),
+                'inserttimelabel' => get_string('viewinserttimelabel', self::COMPONENT),
+                'commentjumps' => get_string('viewcommentjumps', self::COMPONENT),
             ],
         ];
     }
@@ -398,24 +412,31 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
 
         // Notes start on their own line. A file's name is only repeated when the learner claimed
         // more than one file, so each note still says which file it is about.
+        // Each note says which file it's about (data-pcm-notefile), so a time in it (12:30) can jump in that
+        // recording. A note about the PC as a whole, or with only one file claimed, uses the claimed file.
         $notes = [];
+        $onlyfile = count($entry['files']) === 1 ? (string) reset($entry['files']) : '';
         if (!empty($entry['pcnote'])) {
-            $notes[] = s($entry['pcnote']);
+            $notes[] = [s($entry['pcnote']), $onlyfile];
         }
         $filenotes = $entry['filenotes'] ?? [];
         foreach ($filenotes as $filename => $note) {
-            $notes[] = count($entry['files']) > 1
+            $notes[] = [count($entry['files']) > 1
                 ? html_writer::span(s($filename), 'pcm-claim-notefile') . ' ' . s($note)
-                : s($note);
+                : s($note), (string) $filename];
         }
         if (!isset($entry['filenotes']) && !empty($entry['notes'])) {
             // Older RPL evidence versions only provide labelled notes.
-            $notes = array_map('s', $entry['notes']);
+            $notes = array_map(fn($note) => [s($note), $onlyfile], $entry['notes']);
         }
-        if ($notes) {
-            $out .= count($notes) === 1
-                ? html_writer::div($notes[0], 'pcm-claim-note')
-                : html_writer::alist($notes, ['class' => 'pcm-claim-notes']);
+        if (count($notes) === 1) {
+            $out .= html_writer::div($notes[0][0], 'pcm-claim-note', ['data-pcm-notefile' => $notes[0][1]]);
+        } else if ($notes) {
+            $items = '';
+            foreach ($notes as [$html, $filename]) {
+                $items .= html_writer::tag('li', $html, ['data-pcm-notefile' => $filename]);
+            }
+            $out .= html_writer::tag('ul', $items, ['class' => 'pcm-claim-notes']);
         }
         return html_writer::div($out, 'pcm-claim');
     }

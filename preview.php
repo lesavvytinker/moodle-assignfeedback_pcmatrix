@@ -43,8 +43,11 @@ if (!$file || $file->is_directory() || (int) $file->get_contextid() !== (int) $c
     throw new moodle_exception('previewnotallowed', 'assignfeedback_pcmatrix');
 }
 
-// Only these types are shown inline; SVG and HTML are deliberately excluded.
-$inline = in_array($file->get_mimetype(), ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'], true);
+// Only these types are shown inline; SVG and HTML are deliberately excluded. Audio and video are streamed with
+// byte ranges (Moodle's file serving supports them), so the player can jump to a time.
+$mimetype = (string) $file->get_mimetype();
+$inline = in_array($mimetype, ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)
+    || \assignfeedback_pcmatrix\local\matrix::media_type($mimetype) !== null;
 
 \core\session\manager::write_close();
 send_stored_file($file, 0, 0, !$inline, ['cacheability' => 'private']);
