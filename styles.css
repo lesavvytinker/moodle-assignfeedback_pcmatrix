@@ -1,0 +1,482 @@
+/* PC matrix (assignfeedback_pcmatrix).
+ *
+ * Tiles: three per row, two or one as the grading panel narrows (container queries).
+ * Each element (parent competency) starts a new row with its own accent colour.
+ * Tile colour follows the selected result, with no JavaScript (:has).
+ * All text is #1d2125 on light tints, or white on dark accents: WCAG AA or better.
+ */
+
+.assignfeedback_pcmatrix-tiles {
+    container-type: inline-size;
+    margin: 0.5rem 0 1rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-group {
+    --pcm-accent: #00695c;
+    --pcm-tint: #e0f2f1;
+    margin-bottom: 1.25rem;
+    border-radius: 0.5rem;
+    background: var(--pcm-tint);
+    padding: 0 0.75rem 0.75rem;
+    overflow: hidden;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-accent-1 {
+    --pcm-accent: #00695c;
+    --pcm-tint: #e0f2f1;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-accent-2 {
+    --pcm-accent: #3949ab;
+    --pcm-tint: #e8eaf6;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-accent-3 {
+    --pcm-accent: #7b1fa2;
+    --pcm-tint: #f3e5f5;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-accent-4 {
+    --pcm-accent: #01579b;
+    --pcm-tint: #e1f5fe;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-group-title {
+    margin: 0 -0.75rem 0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--pcm-accent);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+}
+
+@container (max-width: 52rem) {
+    .assignfeedback_pcmatrix-tiles .pcm-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 34rem) {
+    .assignfeedback_pcmatrix-tiles .pcm-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile {
+    background: #fff;
+    color: #1d2125;
+    border: 1px solid #c9ced3;
+    border-left: 6px solid var(--pcm-accent);
+    border-radius: 0.4rem;
+    padding: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile-title {
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc {
+    margin-top: 0.35rem;
+    font-size: 0.875rem;
+    color: #1d2125;
+    overflow-wrap: anywhere;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc p:last-child,
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc ul:last-child,
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc ol:last-child {
+    margin-bottom: 0;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc ul,
+.assignfeedback_pcmatrix-tiles .pcm-tile-desc ol {
+    padding-left: 1.1rem;
+    margin-bottom: 0.25rem;
+}
+
+/* Learner's claim (from RPL evidence mapping). */
+.assignfeedback_pcmatrix-tiles .pcm-claim {
+    margin-top: 0.5rem;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid #9cc2e8;
+    border-radius: 0.3rem;
+    background: #e8f1fb;
+    color: #1d2125;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claim .pcm-claim-note,
+.assignfeedback_pcmatrix-tiles .pcm-claim .pcm-claim-notes {
+    margin: 0.35rem 0 0;
+    padding-top: 0.35rem;
+    border-top: 1px solid #9cc2e8;
+    white-space: pre-line;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claim .pcm-claim-notes {
+    padding-left: 1.1rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claim .pcm-claim-notefile {
+    font-weight: 600;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claim-none {
+    border-color: #c9ced3;
+    background: #f4f5f7;
+    color: #495057;
+    font-style: italic;
+}
+
+/* Keep form controls inside the tile. */
+.assignfeedback_pcmatrix-tiles .pcm-tile,
+.assignfeedback_pcmatrix-tiles .pcm-tile * {
+    box-sizing: border-box;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile .felement > *,
+.assignfeedback_pcmatrix-tiles .pcm-tile .form-autocomplete-selection,
+.assignfeedback_pcmatrix-tiles .pcm-tile .form-autocomplete-suggestions {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile .felement {
+    min-width: 0;
+}
+
+/* Stack Moodle's label/element columns inside a tile. */
+.assignfeedback_pcmatrix-tiles .pcm-tile .fitem {
+    margin: 0.6rem 0 0;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile .fitem.row {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile .fitem > [class*="col-"] {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile .col-form-label {
+    padding: 0 0 0.2rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile select.pcm-status,
+.assignfeedback_pcmatrix-tiles .pcm-tile textarea {
+    width: 100%;
+    max-width: 100%;
+}
+
+/* Result colours. */
+.assignfeedback_pcmatrix-tiles .pcm-tile:has(select.pcm-status option[value="1"]:checked) {
+    background: #e7f5ec;
+    border-color: #8cc9a1;
+    border-left-color: #1b7a3a;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile:has(select.pcm-status option[value="1"]:checked) select.pcm-status {
+    border-color: #1b7a3a;
+    background-color: #fff;
+    font-weight: 600;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile:has(select.pcm-status option[value="2"]:checked) {
+    background: #fff3e0;
+    border-color: #f0c27b;
+    border-left-color: #b45309;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-tile:has(select.pcm-status option[value="2"]:checked) select.pcm-status {
+    border-color: #b45309;
+    background-color: #fff;
+    font-weight: 600;
+}
+
+/* Feedback view (learner and assessor). */
+.assignfeedback_pcmatrix .pcm-view-group th {
+    background: #e8eaf6;
+    color: #1d2125;
+}
+
+.assignfeedback_pcmatrix .pcm-badge-met {
+    background: #1b7a3a;
+    color: #fff;
+}
+
+.assignfeedback_pcmatrix .pcm-badge-notyet {
+    background: #b45309;
+    color: #fff;
+}
+
+/* File filter, claimed section and folded "other criteria". */
+.assignfeedback_pcmatrix-tiles .pcm-filter-row,
+.assignfeedback_pcmatrix-tiles .pcm-search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-filter-label {
+    margin: 0;
+    font-weight: 600;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-filter,
+.assignfeedback_pcmatrix-tiles .pcm-search {
+    flex: 1 1 14rem;
+    max-width: 28rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claimed {
+    margin-bottom: 1.25rem;
+    padding: 0 0.75rem 0.75rem;
+    border: 2px solid #0f6cbf;
+    border-radius: 0.5rem;
+    background: #e8f1fb;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claimed-title {
+    margin: 0 -0.75rem 0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: #0f6cbf;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-claimed-empty {
+    margin-bottom: 0.5rem;
+    color: #1d2125;
+    font-style: italic;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-others {
+    margin-bottom: 1rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-others > summary {
+    display: list-item;
+    cursor: pointer;
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #8f959e;
+    border-radius: 0.4rem;
+    background: #f4f5f7;
+    color: #1d2125;
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-others > summary:focus-visible,
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tab:focus-visible {
+    outline: 3px solid #1d2125;
+    outline-offset: 2px;
+}
+
+.assignfeedback_pcmatrix-tiles [hidden] {
+    display: none !important;
+}
+
+/* Evidence viewer in the grader's review panel. */
+.assignfeedback_pcmatrix-viewer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 300px;
+    padding: 0.75rem;
+    background: #fff;
+    color: #1d2125;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-title {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tab {
+    border: 1px solid #8f959e;
+    border-radius: 0.4rem;
+    background: #fff;
+    color: #1d2125;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tab[aria-selected="true"] {
+    border-color: #0f6cbf;
+    background: #0f6cbf;
+    color: #fff;
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-count {
+    display: inline-block;
+    margin-left: 0.25rem;
+    padding: 0 0.4rem;
+    border-radius: 1rem;
+    background: #e8f1fb;
+    color: #1d2125;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-download {
+    align-self: flex-start;
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-body {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid #c9ced3;
+    border-radius: 0.4rem;
+    background: #f4f5f7;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-frame {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.5rem;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-tool {
+    min-width: 2.25rem;
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-zoomlevel {
+    margin-left: 0.4rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-body-image:focus-visible {
+    outline: 3px solid #1d2125;
+    outline-offset: 2px;
+}
+
+/* Auto margins centre the image when it is smaller than the panel and let it scroll when larger. */
+.assignfeedback_pcmatrix-viewer .pcm-viewer-stage {
+    position: relative;
+    flex: 0 0 auto;
+    margin: auto;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-image {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: none;
+    transform-origin: center center;
+    user-select: none;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-can-pan {
+    cursor: grab;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-panning {
+    cursor: grabbing;
+}
+
+.assignfeedback_pcmatrix-viewer .pcm-viewer-message {
+    margin: auto;
+    padding: 1rem;
+    text-align: center;
+}
+
+/* Notices: deep link problems and the grade suggestion. */
+.assignfeedback_pcmatrix-tiles .pcm-notice {
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #f0c27b;
+    border-left: 6px solid #b45309;
+    border-radius: 0.4rem;
+    background: #fff3e0;
+    color: #1d2125;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-suggest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #9cc2e8;
+    border-left: 6px solid #0f6cbf;
+    border-radius: 0.4rem;
+    background: #e8f1fb;
+    color: #1d2125;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-suggest-line {
+    font-weight: 700;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-suggest-counts {
+    font-size: 0.875rem;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-suggest-warning {
+    flex: 1 1 100%;
+    font-weight: 600;
+    color: #1d2125;
+}
+
+.assignfeedback_pcmatrix-tiles .pcm-suggest-mismatch {
+    border-color: #f0c27b;
+    border-left-color: #b45309;
+    background: #fff3e0;
+}
+
+/* Tile opened from a link. */
+.assignfeedback_pcmatrix-tiles .pcm-tile.pcm-highlight {
+    outline: 4px solid #0f6cbf;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 8px rgba(15, 108, 191, 0.2);
+}
