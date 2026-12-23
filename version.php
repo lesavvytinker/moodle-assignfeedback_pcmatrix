@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'assignfeedback_pcmatrix';
-$plugin->version   = 2026120902;
+$plugin->version   = 2026122300;
 $plugin->requires  = 2025092600; // Moodle 5.1.
-$plugin->supported = [501, 501];
+$plugin->supported = [501, 502];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.7.0';
+$plugin->release   = '0.7.1';

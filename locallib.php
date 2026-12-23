@@ -140,16 +140,31 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
     }
 
     /**
-     * Files in the learner's current submission, from every enabled submission plugin.
+     * The learner's (or their group's) submission for the attempt being marked.
+     *
+     * Not simply the latest one: when marking a group and allowing another attempt, Moodle opens the new, empty
+     * attempt after the first member is saved, while the other members are still being saved.
      *
      * @param int $userid
+     * @param int $attemptnumber -1 for the latest
+     * @return stdClass|false
+     */
+    protected function get_attempt_submission(int $userid, int $attemptnumber) {
+        return $this->assignment->get_instance()->teamsubmission
+            ? $this->assignment->get_group_submission($userid, 0, false, $attemptnumber)
+            : $this->assignment->get_user_submission($userid, false, $attemptnumber);
+    }
+
+    /**
+     * Files in the learner's submission for an attempt, from every enabled submission plugin.
+     *
+     * @param int $userid
+     * @param int $attemptnumber -1 for the latest
      * @return stored_file[] keyed by label (the file path without the leading slash), sorted
      */
-    protected function get_submission_files(int $userid): array {
+    protected function get_submission_files(int $userid, int $attemptnumber): array {
         global $DB;
-        $submission = $this->assignment->get_instance()->teamsubmission
-            ? $this->assignment->get_group_submission($userid, 0, false)
-            : $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_attempt_submission($userid, $attemptnumber);
         if (!$submission) {
             return [];
         }
@@ -170,13 +185,14 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
     }
 
     /**
-     * Files in the learner's current submission, as autocomplete options.
+     * Files in the learner's submission for an attempt, as autocomplete options.
      *
      * @param int $userid
+     * @param int $attemptnumber -1 for the latest
      * @return string[] value => label (both the file path)
      */
-    protected function get_submission_file_options(int $userid): array {
-        $labels = array_keys($this->get_submission_files($userid));
+    protected function get_submission_file_options(int $userid, int $attemptnumber): array {
+        $labels = array_keys($this->get_submission_files($userid, $attemptnumber));
         return $labels ? array_combine($labels, $labels) : [];
     }
 
@@ -370,9 +386,10 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
      * The learner's evidence claims from the RPL evidence submission plugin, per criterion.
      *
      * @param int $userid
+     * @param int $attemptnumber -1 for the latest
      * @return array|null [competencyid => ['files' => string[], 'notes' => string[]]], or null when mapping isn't in use
      */
-    protected function get_learner_claims(int $userid): ?array {
+    protected function get_learner_claims(int $userid, int $attemptnumber): ?array {
         if (!class_exists('\\assignsubmission_rplevidence\\local\\claims')) {
             return null;
         }
@@ -381,9 +398,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 || $plugin->get_mapping() === \assignsubmission_rplevidence\local\claims::MAPPING_OFF) {
             return null;
         }
-        $submission = $this->assignment->get_instance()->teamsubmission
-            ? $this->assignment->get_group_submission($userid, 0, false)
-            : $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_attempt_submission($userid, $attemptnumber);
         if (!$submission) {
             return [];
         }
@@ -489,7 +504,8 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
             }
         }
 
-        $fileoptions = $this->get_submission_file_options((int) $userid);
+        $attemptnumber = $grade ? (int) $grade->attemptnumber : -1;
+        $fileoptions = $this->get_submission_file_options((int) $userid, $attemptnumber);
         $rows = $grade ? $this->matrix()->get_rows_for_form((int) $grade->id, (int) $userid)
             : $this->matrix()->get_latest_rows((int) $userid);
         if ($grade && !$this->matrix()->get_rows_for_grade((int) $grade->id) && $rows) {
@@ -497,7 +513,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 html_writer::div(get_string('carriedforward', self::COMPONENT), 'small text-muted'));
         }
 
-        $claims = $this->get_learner_claims((int) $userid);
+        $claims = $this->get_learner_claims((int) $userid, $attemptnumber);
 
         $statusdefaults = $filedefaults = $commentdefaults = [];
         foreach ($competencies as $competencyid => $competency) {
@@ -518,7 +534,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
             $commentdefaults[$competencyid] = $row ? (string) $row->comment : '';
         }
 
-        $files = $this->get_submission_files((int) $userid);
+        $files = $this->get_submission_files((int) $userid, $attemptnumber);
         $config = $this->get_viewer_config($files, $claims, (int) $userid);
         $rootid = html_writer::random_id('pcmatrix');
         $hasclaims = $config['hasclaims'];
@@ -641,11 +657,12 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
      * Read the submitted matrix from form data.
      *
      * @param stdClass $data
-     * @param int $userid
+     * @param stdClass $grade The grade being saved: whose, and for which attempt
      * @return array [competencyid => ['status' => int, 'files' => string[], 'comment' => string]]
      */
-    protected function read_form(stdClass $data, int $userid): array {
-        $submitted = $this->get_submission_files($userid);
+    protected function read_form(stdClass $data, stdClass $grade): array {
+        $userid = (int) $grade->userid;
+        $submitted = $this->get_submission_files($userid, (int) $grade->attemptnumber);
         $allowed = $submitted ? array_combine(array_keys($submitted), array_keys($submitted)) : [];
         $entries = [];
         $statuses = isset($data->pcm_status) && is_array($data->pcm_status) ? $data->pcm_status : [];
@@ -729,7 +746,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
             return false;
         }
         $saved = $this->matrix()->get_rows_for_grade((int) $grade->id);
-        foreach ($this->read_form($data, (int) $grade->userid) as $competencyid => $entry) {
+        foreach ($this->read_form($data, $grade) as $competencyid => $entry) {
             $row = $saved[$competencyid] ?? null;
             if (!$row) {
                 if ($entry['status'] !== matrix::STATUS_NONE || $entry['comment'] !== '') {
@@ -757,7 +774,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
             return true;
         }
         try {
-            $this->matrix()->save($grade, $this->read_form($data, (int) $grade->userid));
+            $this->matrix()->save($grade, $this->read_form($data, $grade));
         } catch (\moodle_exception $e) {
             $this->set_error($e->getMessage());
             return false;

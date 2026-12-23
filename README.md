@@ -15,6 +15,10 @@ Assignment feedback plugin. In the grader, the assessor records **Met / Not yet 
 - On a new attempt, the previous judgements are carried forward. Evidence is only written for PCs that change.
 - The unit-level competent judgement is still made by the assessor on the course competencies page.
 
+## Group assignments
+- With **Apply grades and feedback to entire group** set to Yes, every member gets their own judgements, files, comment and competency evidence. Set it to No to judge one learner.
+- The files are read from the attempt being marked, so allowing another attempt at the same time keeps them for everyone in the group (fixed in 0.7.1: only the first learner's files were kept).
+
 ## Grader layout
 - **Left: the evidence viewer.** It uses the grader's review panel, with one tab per submitted file (arrow keys, Home and End work). PDFs and PNG, JPEG, GIF and WebP images display inline through `preview.php`, which only graders can use and only for files in this assignment. Audio and video play inline too (see Recordings below). Other file types get a download link. The viewer fills the panel down to the grader's Save bar. Images open fitted to the panel and have zoom out, zoom in, Fit, 100% and rotate buttons. Ctrl and the mouse wheel (or pinch) also zoom, and you can drag to pan when zoomed in. With the image focused, keys work too: + and - zoom, 0 fits, 1 is actual size, R rotates. PDFs use the browser's own viewer and its zoom.
 - **Right: the matrix.** If the learner has mapped evidence, a blue **Claimed for [file]** section at the top shows the PCs they claimed for the selected file. A "Show criteria claimed for" list (All claimed criteria, or one file) does the same without the viewer. Everything else sits in **All other criteria**, a collapsible section with a search box, grouped by element.
