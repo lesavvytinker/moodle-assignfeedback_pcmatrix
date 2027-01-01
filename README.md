@@ -25,6 +25,13 @@ Assignment feedback plugin. In the grader, the assessor records **Met / Not yet 
 - Tiles only move when the assessor picks a file. Each change is announced to screen readers, and values typed into a tile are kept.
 - Annotate PDF uses the same left panel. If it's switched on for the assignment, it keeps the panel and the matrix works without the viewer. Switch Annotate PDF off on RPL assignments to use the viewer.
 
+## Where the wording comes from
+The matrix, the results shown with the feedback and the rebuild list show each competency's **description**, not its title (Moodle's *Short name*), because long titles are often cut off with "…". When you build a framework, put the full wording in the description, and keep the title the same apart from being cut off if it's too long.
+- If the description leaves out the number at the start of the title ("1.2", "PE1"), it's added.
+- With no description, the title is shown. Units (the top level) keep their title unless it's cut off.
+- Sub-points: a sub-point's description can give its parent's wording in brackets at the end, such as "KE3.1: mental health (issues affecting client groups, including)". It's left out under the parent's heading, and shown on its own line where there's no heading.
+- In the matrix, a description with lists or several paragraphs keeps its layout, under the title.
+
 ## Recordings (interviews, demonstrations)
 - **Playback in the viewer.** Audio and video files play in the left panel with the browser's player, plus Back 10s, Forward 10s and a speed setting (0.75× to 2×, kept between files). They stream in parts, so long recordings start straight away and can jump anywhere. If the browser can't play a format, the viewer says so and offers the download. MP4 (H.264), WebM, MP3, M4A and WAV play in current browsers; some phone formats (HEVC .mov) may not.
 - **Times jump to the point.** A time such as `12:30` or `1:02:45` in a learner's note becomes a ▶ button that plays the recording from there. A note about one file uses that file. `interview.mp3 12:30` or `[interview.mp3 12:30]` names the recording. Otherwise it's the only recording in the submission, or the one that's open. Times next to PDFs or images stay as text, and clock times like 3:30pm aren't picked up.

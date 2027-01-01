@@ -28,6 +28,7 @@
  */
 
 use assignfeedback_pcmatrix\local\matrix;
+use assignfeedback_pcmatrix\local\wording;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -314,18 +315,28 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
     }
 
     /**
-     * Readable label for a competency.
+     * A competency's ID number and full wording (from its description), shown on its own: for a sub-point, its parent's
+     * wording goes on a line below.
      *
      * @param \core_competency\competency $competency
-     * @return string
+     * @return string HTML
      */
     protected function competency_label($competency): string {
-        $label = format_string($competency->get('shortname'), true, ['context' => $this->assignment->get_context()]);
-        $idnumber = $competency->get('idnumber');
-        if ($idnumber !== '' && $idnumber !== null && $idnumber !== $competency->get('shortname')) {
-            $label = s($idnumber) . ' ' . $label;
-        }
-        return $label;
+        $parts = wording::parts($competency->to_record(), $this->assignment->get_context());
+        return $this->with_idnumber($competency, $parts->main) .
+            ($parts->parent === '' ? '' : html_writer::div(s($parts->parent), 'small text-muted'));
+    }
+
+    /**
+     * Put a competency's ID number in front of its wording, unless it's already there.
+     *
+     * @param \core_competency\competency $competency
+     * @param string $text Plain text
+     * @return string HTML
+     */
+    protected function with_idnumber($competency, string $text): string {
+        $idnumber = (string) $competency->get('idnumber');
+        return s($idnumber === '' || str_starts_with($text, $idnumber) ? $text : $idnumber . ' ' . $text);
     }
 
     /**
@@ -347,7 +358,9 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                         $parents[$parentid] = \core_competency\competency::get_record(['id' => $parentid]);
                     }
                     if ($parents[$parentid]) {
-                        $label = $this->competency_label($parents[$parentid]);
+                        // Without the list of its sub-points, which follow.
+                        $label = $this->with_idnumber($parents[$parentid],
+                            wording::parts($parents[$parentid]->to_record(), $this->assignment->get_context())->lead);
                     }
                 }
                 $groups[$parentid] = ['label' => $label, 'competencies' => []];
@@ -358,28 +371,25 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
     }
 
     /**
-     * Full competency description, unless it only repeats the short name.
+     * The criterion at the top of a tile: its full wording once, or its title above the description when the description
+     * has lists or several paragraphs.
      *
      * @param \core_competency\competency $competency
      * @return string HTML
      */
-    protected function competency_description($competency): string {
-        $description = (string) $competency->get('description');
-        if (trim(strip_tags($description)) === '') {
-            return '';
+    protected function competency_heading($competency): string {
+        $context = $this->assignment->get_context();
+        if (!wording::has_layout($competency->to_record())) {
+            $parts = wording::parts($competency->to_record(), $context);
+            // The parent's wording is hidden under its own heading, and shows when the tile moves to the claimed criteria.
+            return html_writer::div($this->with_idnumber($competency, $parts->lead), 'pcm-tile-title') .
+                ($parts->parent === '' ? '' : html_writer::div(s($parts->parent), 'pcm-tile-desc pcm-tile-parent')) .
+                ($parts->points ? html_writer::div(html_writer::alist(array_map('s', $parts->points)), 'pcm-tile-desc') : '');
         }
-        $normalise = function(string $text): string {
-            $text = core_text::strtolower(trim(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
-            // Drop a leading code such as "KE2" or "PC1.3", and any trailing ellipsis.
-            $text = preg_replace('/^[a-z]{1,4}\d+(\.\d+)*\s+/', '', $text);
-            $text = preg_replace('/(\.\.\.|…)$/u', '', $text);
-            return preg_replace('/\s+/', ' ', trim($text, " \t\n\r\0\x0B.:;,"));
-        };
-        if ($normalise($description) === $normalise((string) $competency->get('shortname'))) {
-            return '';
-        }
-        return html_writer::div(format_text($description, $competency->get('descriptionformat'),
-            ['context' => $this->assignment->get_context()]), 'pcm-tile-desc');
+        $title = format_string($competency->get('shortname'), true, ['context' => $context, 'escape' => false]);
+        return html_writer::div($this->with_idnumber($competency, $title), 'pcm-tile-title') .
+            html_writer::div(format_text($competency->get('description'), $competency->get('descriptionformat'),
+                ['context' => $context]), 'pcm-tile-desc');
     }
 
     /**
@@ -614,8 +624,7 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 // The anchor marks the tile's home, so it can return here after being shown under "claimed".
                 $mform->addElement('html', html_writer::span('', '', ['data-pcm-anchor' => $competencyid, 'hidden' => 'hidden']) .
                     html_writer::start_div('pcm-tile', ['data-pcm-tile' => $competencyid, 'data-search' => $searchtext]) .
-                    html_writer::div($this->competency_label($competency), 'pcm-tile-title') .
-                    $this->competency_description($competency) .
+                    $this->competency_heading($competency) .
                     $this->render_claim($claims, (int) $competencyid));
 
                 $mform->addElement('select', $statusname, get_string('result', self::COMPONENT), $this->status_options(),
@@ -836,7 +845,8 @@ class assign_feedback_pcmatrix extends assign_feedback_plugin {
                 }
                 $files = array_map('s', matrix::decode_files($row));
                 $table->data[] = [
-                    $this->competency_label($competency),
+                    $this->with_idnumber($competency,
+                        wording::parts($competency->to_record(), $this->assignment->get_context())->main),
                     $statuscell,
                     $files ? implode('<br>', $files) : '',
                     $row ? nl2br(s($row->comment)) : '',
